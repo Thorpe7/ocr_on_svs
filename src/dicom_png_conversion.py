@@ -1,18 +1,14 @@
-"""
-DICOM to PNG and PNG to DICOM conversion utilities.
+"""DICOM to PNG and PNG to DICOM conversion utilities."""
 
-Provides functions for converting DICOM images to PNG for editing/OCR,
-and converting modified PNGs back to DICOM format while preserving metadata.
-"""
+import numpy as np
+import pydicom
 
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
-
-import numpy as np
-import pydicom
-from pydicom.pixels import pixel_array as get_pixel_array
 from PIL import Image
+from pydicom.pixels import pixel_array as get_pixel_array
+
 
 
 @dataclass
@@ -123,7 +119,6 @@ def dicom_to_png(
             )
 
         # Use pydicom.pixels.pixel_array which handles decompression automatically
-        # and works even when other libraries (like wsidicomizer) modify pydicom internals
         pixel_array = get_pixel_array(ds)
 
         # Handle different image types

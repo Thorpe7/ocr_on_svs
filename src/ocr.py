@@ -1,17 +1,13 @@
-"""
-OCR utilities using EasyOCR.
-
-Provides modular functions for performing OCR on images with configurable
-parameters for character filtering, confidence thresholds, and output formats.
-"""
+"""OCR utilities using EasyOCR"""
 
 import json
+import easyocr
+import numpy as np
+
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Optional
 
-import easyocr
-import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 
@@ -115,20 +111,16 @@ def draw_bounding_boxes(
         bbox = box_data["bbox"]
         confidence = box_data["confidence"]
 
-        # bbox is a list of 4 points: [[x1,y1], [x2,y2], [x3,y3], [x4,y4]]
-        # Convert to polygon points
+        # bbox: [[x1,y1], [x2,y2], [x3,y3], [x4,y4]] converted to polygon points
         points = [(int(p[0]), int(p[1])) for p in bbox]
 
-        # Draw bounding box
         draw.polygon(points, outline=box_color, width=box_width)
 
-        # Calculate top-right corner for confidence label
+        # Calculate confidence label
         x_coords = [p[0] for p in points]
         y_coords = [p[1] for p in points]
         top_right_x = max(x_coords)
         top_right_y = min(y_coords)
-
-        # Draw confidence percentage
         confidence_text = f"{confidence * 100:.0f}%"
 
         # Get text bounding box for background
@@ -597,10 +589,19 @@ if __name__ == "__main__":
         image_paths=image_paths,
         languages=["en"],
         gpu=True,
+        allowlist=None,
+        blocklist=None,
         min_confidence=0.3,
+        paragraph=False,
+        batch_size=1,
+        contrast_ths=0.1,
+        width_ths=0.5,
+        height_ths=0.5,
         draw_boxes=draw_boxes,
         save_json=save_json,
         output_dir=output_dir,
+        box_color=(255, 0, 0),
+        font_size=12,
         on_progress=progress_callback,
     )
 
