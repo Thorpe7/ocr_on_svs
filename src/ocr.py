@@ -234,6 +234,7 @@ def ocr_single_image(
     width_ths: float = 0.5,
     height_ths: float = 0.5,
     draw_boxes: bool = False,
+    save_json: bool = False,
     output_dir: Optional[str | Path] = None,
     box_color: tuple[int, int, int] = (255, 0, 0),
     font_size: int = 12,
@@ -268,9 +269,11 @@ def ocr_single_image(
     height_ths : float, default 0.5
         Maximum difference in box height for merging.
     draw_boxes : bool, default False
-        If True, save annotated image with bounding boxes and JSON.
+        If True, save annotated image with bounding boxes.
+    save_json : bool, default False
+        If True, save OCR results (text and bounding boxes) to JSON file.
     output_dir : str | Path | None, default None
-        Directory to save annotated image and JSON. Required if draw_boxes=True.
+        Directory to save outputs. Required if draw_boxes=True or save_json=True.
     box_color : tuple[int, int, int], default (255, 0, 0)
         RGB color for bounding boxes.
     font_size : int, default 12
@@ -293,14 +296,14 @@ def ocr_single_image(
             error=f"File not found: {image_path}",
         )
 
-    if draw_boxes and output_dir is None:
+    if (draw_boxes or save_json) and output_dir is None:
         return OCRResult(
             file_path=image_path,
             text="",
             boxes=[],
             confidence_avg=0.0,
             success=False,
-            error="output_dir is required when draw_boxes=True",
+            error="output_dir is required when draw_boxes=True or save_json=True",
         )
 
     try:
@@ -341,34 +344,36 @@ def ocr_single_image(
             full_text = " ".join(texts)
             avg_confidence = sum(confidences) / len(confidences) if confidences else 0.0
 
-            # Draw bounding boxes and save JSON if requested
-            if draw_boxes and boxes:
+            # Save outputs if requested
+            if (draw_boxes or save_json) and boxes:
                 output_dir = Path(output_dir)
                 output_dir.mkdir(parents=True, exist_ok=True)
 
-                # Save annotated image
-                annotated_path = output_dir / f"{image_path.stem}_annotated.png"
-                draw_bounding_boxes(
-                    image_path=image_path,
-                    boxes=boxes,
-                    output_path=annotated_path,
-                    box_color=box_color,
-                    font_size=font_size,
-                )
+                # Save annotated image if requested
+                if draw_boxes:
+                    annotated_path = output_dir / f"{image_path.stem}_annotated.png"
+                    draw_bounding_boxes(
+                        image_path=image_path,
+                        boxes=boxes,
+                        output_path=annotated_path,
+                        box_color=box_color,
+                        font_size=font_size,
+                    )
 
-                # Save JSON
-                json_path = output_dir / f"{image_path.stem}_boxes.json"
-                save_boxes_json(
-                    boxes=boxes,
-                    output_path=json_path,
-                    image_path=image_path,
-                    additional_metadata={
-                        "min_confidence": min_confidence,
-                        "languages": getattr(reader, "lang_char", []),
-                        "full_text": full_text,
-                        "avg_confidence": avg_confidence,
-                    },
-                )
+                # Save JSON if requested
+                if save_json:
+                    json_path = output_dir / f"{image_path.stem}_boxes.json"
+                    save_boxes_json(
+                        boxes=boxes,
+                        output_path=json_path,
+                        image_path=image_path,
+                        additional_metadata={
+                            "min_confidence": min_confidence,
+                            "languages": getattr(reader, "lang_char", []),
+                            "full_text": full_text,
+                            "avg_confidence": avg_confidence,
+                        },
+                    )
         else:
             # Results format: [text, ...]
             full_text = " ".join(results)
@@ -409,6 +414,7 @@ def ocr_images(
     width_ths: float = 0.5,
     height_ths: float = 0.5,
     draw_boxes: bool = False,
+    save_json: bool = False,
     output_dir: Optional[str | Path] = None,
     box_color: tuple[int, int, int] = (255, 0, 0),
     font_size: int = 12,
@@ -444,9 +450,11 @@ def ocr_images(
     height_ths : float, default 0.5
         Maximum difference in box height for merging.
     draw_boxes : bool, default False
-        If True, save annotated images with bounding boxes and JSON files.
+        If True, save annotated images with bounding boxes.
+    save_json : bool, default False
+        If True, save OCR results (text and bounding boxes) to JSON files.
     output_dir : str | Path | None, default None
-        Directory to save annotated images and JSON. Required if draw_boxes=True.
+        Directory to save outputs. Required if draw_boxes=True or save_json=True.
     box_color : tuple[int, int, int], default (255, 0, 0)
         RGB color for bounding boxes.
     font_size : int, default 12
@@ -474,8 +482,8 @@ def ocr_images(
     ...     if result.annotated_image_path:
     ...         print(f"  Annotated: {result.annotated_image_path}")
     """
-    if draw_boxes and output_dir is None:
-        raise ValueError("output_dir is required when draw_boxes=True")
+    if (draw_boxes or save_json) and output_dir is None:
+        raise ValueError("output_dir is required when draw_boxes=True or save_json=True")
 
     reader = _get_reader(languages=languages, gpu=gpu)
     results = []
@@ -497,6 +505,7 @@ def ocr_images(
             width_ths=width_ths,
             height_ths=height_ths,
             draw_boxes=draw_boxes,
+            save_json=save_json,
             output_dir=output_dir,
             box_color=box_color,
             font_size=font_size,
@@ -549,13 +558,14 @@ if __name__ == "__main__":
     import sys
 
     if len(sys.argv) < 2:
-        print("Usage: python ocr.py <image_path> [--output-dir <dir>] [--draw-boxes]")
+        print("Usage: python ocr.py <image_path> [--output-dir <dir>] [--draw-boxes] [--save-json]")
         sys.exit(1)
 
     # Parse args
     image_paths = []
     output_dir = None
     draw_boxes = False
+    save_json = False
 
     i = 1
     while i < len(sys.argv):
@@ -565,6 +575,9 @@ if __name__ == "__main__":
         elif sys.argv[i] == "--draw-boxes":
             draw_boxes = True
             i += 1
+        elif sys.argv[i] == "--save-json":
+            save_json = True
+            i += 1
         else:
             image_paths.append(sys.argv[i])
             i += 1
@@ -573,8 +586,8 @@ if __name__ == "__main__":
         print("Error: No image paths provided")
         sys.exit(1)
 
-    if draw_boxes and not output_dir:
-        print("Error: --output-dir is required when using --draw-boxes")
+    if (draw_boxes or save_json) and not output_dir:
+        print("Error: --output-dir is required when using --draw-boxes or --save-json")
         sys.exit(1)
 
     def progress_callback(current, total, path):
@@ -586,6 +599,7 @@ if __name__ == "__main__":
         gpu=True,
         min_confidence=0.3,
         draw_boxes=draw_boxes,
+        save_json=save_json,
         output_dir=output_dir,
         on_progress=progress_callback,
     )
